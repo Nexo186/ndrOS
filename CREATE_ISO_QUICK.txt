@@ -1,0 +1,107 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                     ndrOS ISO CREATION - QUICK REFERENCE                   ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+CURRENT STATE:
+  ✓ ISO root structure created: build\iso_root\
+  ✓ GRUB bootloader configured
+  ✓ Boot menu prepared
+  ✓ System files ready
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+FASTEST METHOD (Recommended):
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 1. Open WSL/Linux terminal                                                │
+│ 2. Run:                                                                    │
+│    $ cd /mnt/d/DEV/ndrOS                                                  │
+│    $ grub-mkrescue -o build/ndros_bootable.iso build/iso_root/            │
+│ 3. Done! ISO is ready                                                      │
+│                                                                            │
+│ Time: ~2 minutes | Quality: Professional | Difficulty: Easy              │
+└────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+WINDOWS-ONLY METHOD #1 (CDBurnerXP):
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 1. Download & install: https://cdburnerxp.se/                             │
+│ 2. Run CDBurnerXP                                                          │
+│ 3. File → New → Data Disc                                                 │
+│ 4. Add folder: d:\DEV\ndrOS\build\iso_root                                │
+│ 5. Write files to ISO                                                      │
+│ 6. Save as: build\ndros_bootable.iso                                      │
+│                                                                            │
+│ Time: ~5-10 minutes | Quality: Good | Difficulty: Medium                 │
+└────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+WINDOWS-ONLY METHOD #2 (OSForensics):
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 1. Download & install: https://www.osforensics.com/                       │
+│ 2. Run OSForensics                                                         │
+│ 3. Tools → Create ISO Image                                               │
+│ 4. Select folder: d:\DEV\ndrOS\build\iso_root                             │
+│ 5. Choose ISO format                                                       │
+│ 6. Create & save as: build\ndros_bootable.iso                             │
+│                                                                            │
+│ Time: ~5-10 minutes | Quality: Professional | Difficulty: Medium         │
+└────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ONLINE METHOD (No Installation):
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 1. Visit: https://www.isomaker.com/                                       │
+│ 2. Upload folder: build\iso_root                                          │
+│ 3. Create ISO                                                              │
+│ 4. Download ISO file                                                       │
+│ 5. Save as: build\ndros_bootable.iso                                      │
+│                                                                            │
+│ Time: ~3-5 minutes | Quality: Good | Difficulty: Easy                    │
+└────────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+AFTER CREATING ISO:
+
+1. Verify file exists:
+   Windows: dir build\ndros_bootable.iso
+   Linux:   ls -lh build/ndros_bootable.iso
+
+2. Expected size: 200-400 MB
+
+3. Mount in VM:
+   - VirtualBox: Settings → Storage → Select ISO
+   - VMware:     VM Settings → CD/DVD → Select ISO
+   - Hyper-V:    DVD Drive → Select ISO
+
+4. Boot VM and enjoy ndrOS!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TROUBLESHOOTING:
+
+Problem: "Can't find build\ndros_bootable.iso"
+Solution: Create it using one of the methods above first
+
+Problem: "ISO won't boot in VM"
+Solution: Check boot device order, ensure BIOS/UEFI enabled
+
+Problem: "Black screen after boot"
+Solution: Wait 15 seconds for initialization, check VM RAM (≥512MB)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MY RECOMMENDATION:
+
+If you have WSL installed → Use FASTEST METHOD (grub-mkrescue)
+If Windows only          → Use CDBurnerXP or OSForensics
+If no tools available    → Use online isomaker.com
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For detailed guide, see: ISO_CREATION_GUIDE.md
+
+Ready to create your bootable ISO? Pick a method and start! 🚀

@@ -1,0 +1,213 @@
+/*
+ * ndrOS Kernel
+ * Main kernel implementation
+ */
+
+#include "kernel.h"
+
+/* Kernel version information */
+#define NDROS_VERSION "1.0.0"
+#define NDROS_BUILD_DATE __DATE__
+
+/* Memory management structures */
+typedef struct {
+    uint32_t flags;
+    uint32_t mem_used;
+    uint32_t mem_total;
+    uint32_t mem_free;
+} memory_info_t;
+
+/* Process control block */
+typedef struct {
+    uint32_t pid;
+    uint32_t priority;
+    uint32_t state;
+    void *stack;
+    void *entry_point;
+} process_t;
+
+/* Global kernel state */
+static memory_info_t kernel_memory;
+static process_t process_table[256];
+static uint32_t process_count = 0;
+
+/* Kernel entry point */
+void kmain(void) {
+    /* Initialize memory management */
+    memory_init();
+    
+    /* Initialize interrupt handling */
+    interrupts_init();
+    
+    /* Initialize timer */
+    timer_init();
+    
+    /* Initialize keyboard */
+    keyboard_init();
+    
+    /* Initialize video subsystem */
+    video_init();
+    
+    /* Clear screen */
+    video_clear();
+    
+    /* Display boot banner */
+    print_banner();
+    
+    /* Initialize file system */
+    fs_init();
+    
+    /* Initialize GUI system */
+    gui_init();
+    
+    /* Start shell */
+    shell_start();
+    
+    /* Enter idle loop */
+    for (;;) {
+        asm volatile("hlt");
+    }
+}
+
+/* Kernel initialization routines */
+void memory_init(void) {
+    kernel_memory.mem_total = 0x10000000;  /* 256 MB */
+    kernel_memory.mem_used = 0x100000;     /* 1 MB reserved for kernel */
+    kernel_memory.mem_free = kernel_memory.mem_total - kernel_memory.mem_used;
+    kernel_memory.flags = 0;
+}
+
+void interrupts_init(void) {
+    /* Initialize IDT and set up interrupt handlers */
+    idt_initialize();
+    pic_initialize();
+}
+
+void timer_init(void) {
+    /* Initialize PIT (Programmable Interval Timer) */
+    pit_initialize(1000);  /* 1000 Hz */
+}
+
+void keyboard_init(void) {
+    /* Initialize keyboard controller */
+    keyboard_controller_init();
+}
+
+void video_init(void) {
+    /* Initialize video driver */
+    video_mode_set(80, 25);
+}
+
+void fs_init(void) {
+    /* Initialize file system */
+    filesystem_mount_root();
+}
+
+void gui_init(void) {
+    /* Initialize GUI subsystem */
+    window_manager_init();
+    theme_load_default();
+}
+
+void shell_start(void) {
+    /* Start the system shell */
+    shell_spawn();
+}
+
+void print_banner(void) {
+    printf("================================\n");
+    printf("  ndrOS Kernel v%s\n", NDROS_VERSION);
+    printf("  Built: %s\n", NDROS_BUILD_DATE);
+    printf("  Memory: %d KB\n", kernel_memory.mem_total / 1024);
+    printf("================================\n\n");
+    
+    printf("System initialization complete.\n");
+    printf("Starting graphical environment...\n\n");
+}
+
+/* Process management routines */
+uint32_t process_create(const char *name, void *entry_point) {
+    if (process_count >= 256) {
+        return 0;  /* Process table full */
+    }
+    
+    process_t *proc = &process_table[process_count];
+    proc->pid = process_count;
+    proc->entry_point = entry_point;
+    proc->state = 1;  /* Ready */
+    proc->priority = 0;
+    
+    process_count++;
+    return proc->pid;
+}
+
+void process_yield(void) {
+    /* Yield CPU to next process */
+    asm volatile("int $0x20");
+}
+
+/* Memory allocation */
+void *kmalloc(size_t size) {
+    if (kernel_memory.mem_free < size) {
+        return NULL;
+    }
+    
+    kernel_memory.mem_used += size;
+    kernel_memory.mem_free -= size;
+    
+    return (void *)(0x100000 + kernel_memory.mem_used - size);
+}
+
+void kfree(void *ptr) {
+    /* Simple free - in a real OS this would be more complex */
+    if (ptr != NULL) {
+        kernel_memory.mem_free += 4096;  /* Assume 4KB blocks */
+    }
+}
+
+/* Utility functions */
+void printf(const char *format, ...) {
+    /* Basic printf implementation */
+    __builtin_va_list args;
+    __builtin_va_start(args, format);
+    
+    while (*format) {
+        if (*format == '%') {
+            format++;
+            switch (*format) {
+                case 'd': {
+                    int num = __builtin_va_arg(args, int);
+                    print_number(num);
+                    break;
+                }
+                case 's': {
+                    char *str = __builtin_va_arg(args, char *);
+                    print_string(str);
+                    break;
+                }
+                case 'x': {
+                    int num = __builtin_va_arg(args, int);
+                    print_hex(num);
+                    break;
+                }
+            }
+        } else if (*format == '\n') {
+            video_newline();
+        } else {
+            video_putchar(*format);
+        }
+        format++;
+    }
+    
+    __builtin_va_end(args);
+}
+
+void panic(const char *message) {
+    printf("\n!!! KERNEL PANIC !!!\n");
+    printf("%s\n", message);
+    printf("System halted.\n");
+    
+    for (;;) {
+        asm volatile("hlt");
+    }
+}

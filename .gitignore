@@ -1,0 +1,16 @@
+# Build output
+build/
+dist/
+*.o
+*.bin
+*.elf
+*.iso
+*.img
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store

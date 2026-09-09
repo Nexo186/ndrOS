@@ -1,0 +1,129 @@
+/*
+ * ndrOS Keyboard Driver
+ * PS/2 keyboard controller
+ */
+
+#include "../kernel/kernel.h"
+
+#define KEYBOARD_DATA_PORT 0x60
+#define KEYBOARD_CONTROL_PORT 0x64
+
+#define KEYBOARD_STATUS_OUTPUT_BUFFER 0x01
+#define KEYBOARD_STATUS_INPUT_BUFFER 0x02
+
+#define KEYBOARD_CMD_READ_CONFIG 0x20
+#define KEYBOARD_CMD_WRITE_CONFIG 0x60
+#define KEYBOARD_CMD_DISABLE_SECOND_PORT 0xA7
+#define KEYBOARD_CMD_ENABLE_SECOND_PORT 0xA8
+
+/* Keyboard state */
+static int shift_pressed = 0;
+static int ctrl_pressed = 0;
+static int alt_pressed = 0;
+
+/* Forward declarations */
+uint8_t keyboard_status(void);
+uint8_t keyboard_read_data(void);
+void keyboard_write_data(uint8_t data);
+void keyboard_send_command(uint8_t cmd);
+static void keyboard_on_key_pressed(uint8_t scancode);
+
+/* Initialize keyboard */
+void keyboard_controller_init(void) {
+    /* Disable both ports */
+    keyboard_send_command(KEYBOARD_CMD_DISABLE_SECOND_PORT);
+    
+    /* Flush output buffer */
+    while (keyboard_status() & KEYBOARD_STATUS_OUTPUT_BUFFER) {
+        keyboard_read_data();
+    }
+    
+    /* Read current config */
+    keyboard_send_command(KEYBOARD_CMD_READ_CONFIG);
+    uint8_t config = keyboard_read_data();
+    
+    /* Set config: enable interrupts, PS/2 translation */
+    config |= 0x01;   /* Enable interrupt */
+    config &= ~0x10;  /* PS/2 translation */
+    
+    /* Write new config */
+    keyboard_send_command(KEYBOARD_CMD_WRITE_CONFIG);
+    keyboard_write_data(config);
+    
+    /* Enable first port */
+    keyboard_send_command(KEYBOARD_CMD_DISABLE_SECOND_PORT);
+}
+
+/* Get keyboard status */
+uint8_t keyboard_status(void) {
+    return inb(KEYBOARD_CONTROL_PORT);
+}
+
+/* Read keyboard data */
+uint8_t keyboard_read_data(void) {
+    while (!(keyboard_status() & KEYBOARD_STATUS_OUTPUT_BUFFER)) {
+        /* Wait for data */
+    }
+    return inb(KEYBOARD_DATA_PORT);
+}
+
+/* Write keyboard data */
+void keyboard_write_data(uint8_t data) {
+    while (keyboard_status() & KEYBOARD_STATUS_INPUT_BUFFER) {
+        /* Wait for input buffer to be empty */
+    }
+    outb(KEYBOARD_DATA_PORT, data);
+}
+
+/* Send keyboard command */
+void keyboard_send_command(uint8_t cmd) {
+    while (keyboard_status() & KEYBOARD_STATUS_INPUT_BUFFER) {
+        /* Wait for input buffer to be empty */
+    }
+    outb(KEYBOARD_CONTROL_PORT, cmd);
+}
+
+/* Handle keyboard interrupt */
+void keyboard_interrupt_handler(void) {
+    if (!(keyboard_status() & KEYBOARD_STATUS_OUTPUT_BUFFER)) {
+        return;
+    }
+    
+    uint8_t scancode = inb(KEYBOARD_DATA_PORT);
+    
+    /* Process scancode */
+    switch (scancode) {
+        case 0x2A: shift_pressed = 1; break;
+        case 0xAA: shift_pressed = 0; break;
+        case 0x1D: ctrl_pressed = 1; break;
+        case 0x9D: ctrl_pressed = 0; break;
+        case 0x38: alt_pressed = 1; break;
+        case 0xB8: alt_pressed = 0; break;
+        default:
+            if (scancode < 0x80) {
+                /* Key pressed */
+                keyboard_on_key_pressed(scancode);
+            }
+            break;
+    }
+}
+
+/* Key press handler */
+static void keyboard_on_key_pressed(uint8_t scancode) {
+    static const char scancode_map[] = {
+        '\0', '\x1B', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+        '-', '=', '\b', '\t', 'q', 'w', 'e', 'r', 't', 'y', 'u', 'i',
+        'o', 'p', '[', ']', '\n', '\0', 'a', 's', 'd', 'f', 'g', 'h',
+        'j', 'k', 'l', ';', '\'', '`', '\0', '\\', 'z', 'x', 'c', 'v',
+        'b', 'n', 'm', ',', '.', '/', '\0', '*', '\0', ' '
+    };
+    
+    if (scancode < sizeof(scancode_map)) {
+        char c = scancode_map[scancode];
+        if (shift_pressed && c >= 'a' && c <= 'z') {
+            c -= 32;  /* Convert to uppercase */
+        }
+        
+        /* Handle key - TODO: implement proper handling */
+    }
+}
