@@ -60,6 +60,7 @@ void pic_initialize(void);
 /* Timer */
 void timer_init(void);
 void pit_initialize(uint32_t frequency);
+void timer_interrupt_handler(void);
 
 /* Keyboard */
 void keyboard_init(void);
@@ -90,6 +91,7 @@ void process_yield(void);
 /* Utility functions */
 void printf(const char *format, ...);
 void panic(const char *message);
+void pic_send_eoi(uint8_t irq);
 void print_string(const char *str);
 void print_number(int num);
 void print_hex(int num);

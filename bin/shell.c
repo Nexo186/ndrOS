@@ -8,6 +8,8 @@
 #define MAX_COMMAND_LENGTH 256
 #define MAX_HISTORY 100
 
+char keyboard_getchar(void);
+
 /* Command structure */
 typedef struct {
     const char *name;
@@ -163,10 +165,8 @@ static int cmd_help(const char *args) {
 }
 
 static int cmd_clear(const char *args) {
-    /* Clear screen */
-    for (int i = 0; i < 25; i++) {
-        printf("\n");
-    }
+    (void)args;
+    video_clear();
     return 1;
 }
 
@@ -232,8 +232,10 @@ static int cmd_sys(const char *args) {
 }
 
 static int cmd_gui(const char *args) {
-    printf("\nStarting graphical environment...\n");
-    return 0;  /* This would exit the shell to GUI */
+    (void)args;
+    printf("\nGUI is unavailable: framebuffer setup is not implemented yet.\n");
+    printf("The command-line shell is still active.\n\n");
+    return 1;
 }
 
 static int cmd_shutdown(const char *args) {
@@ -258,10 +260,5 @@ int strcmp(const char *s1, const char *s2) {
 }
 
 char read_char(void) {
-    /* Read character from keyboard - TODO: implement keyboard driver */
-    return ' ';
-}
-
-void printf(const char *format, ...) {
-    /* Implemented in kernel.c */
+    return keyboard_getchar();
 }

@@ -31,8 +31,15 @@ static memory_info_t kernel_memory;
 static process_t process_table[256];
 static uint32_t process_count = 0;
 
+void print_banner(void);
+
 /* Kernel entry point */
 void kmain(void) {
+    /* Bring up text output first so later device failures remain visible. */
+    video_init();
+    video_clear();
+    printf("ndrOS is starting...\n");
+
     /* Initialize memory management */
     memory_init();
     
@@ -45,24 +52,19 @@ void kmain(void) {
     /* Initialize keyboard */
     keyboard_init();
     
-    /* Initialize video subsystem */
-    video_init();
-    
-    /* Clear screen */
-    video_clear();
-    
     /* Display boot banner */
     print_banner();
     
     /* Initialize file system */
     fs_init();
     
-    /* Initialize GUI system */
-    gui_init();
-    
+    /* Keep startup in VGA text mode until a real framebuffer is supplied. */
+    /* Enable hardware IRQs after IDT, PIC, PIT, and device setup. */
+    asm volatile("sti");
+
     /* Start shell */
     shell_start();
-    
+
     /* Enter idle loop */
     for (;;) {
         asm volatile("hlt");
@@ -85,17 +87,12 @@ void interrupts_init(void) {
 
 void timer_init(void) {
     /* Initialize PIT (Programmable Interval Timer) */
-    pit_initialize(1000);  /* 1000 Hz */
+    pit_initialize(100);  /* 100 Hz is enough for shell input and basic timing */
 }
 
 void keyboard_init(void) {
     /* Initialize keyboard controller */
     keyboard_controller_init();
-}
-
-void video_init(void) {
-    /* Initialize video driver */
-    video_mode_set(80, 25);
 }
 
 void fs_init(void) {
@@ -109,11 +106,6 @@ void gui_init(void) {
     theme_load_default();
 }
 
-void shell_start(void) {
-    /* Start the system shell */
-    shell_spawn();
-}
-
 void print_banner(void) {
     printf("================================\n");
     printf("  ndrOS Kernel v%s\n", NDROS_VERSION);
@@ -122,7 +114,7 @@ void print_banner(void) {
     printf("================================\n\n");
     
     printf("System initialization complete.\n");
-    printf("Starting graphical environment...\n\n");
+    printf("Starting command-line shell...\n\n");
 }
 
 /* Process management routines */
@@ -183,6 +175,11 @@ void printf(const char *format, ...) {
                 case 's': {
                     char *str = __builtin_va_arg(args, char *);
                     print_string(str);
+                    break;
+                }
+                case 'c': {
+                    int ch = __builtin_va_arg(args, int);
+                    video_putchar((char)ch);
                     break;
                 }
                 case 'x': {

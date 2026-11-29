@@ -1,13 +1,16 @@
-; ndrOS Linker Script
-; Memory layout and section definitions
+/* ndrOS linker script: kernel loaded at 1 MiB by Multiboot GRUB. */
 
 OUTPUT_FORMAT("elf32-i386")
 OUTPUT_ARCH(i386)
-ENTRY(kmain)
+ENTRY(_start)
 
 SECTIONS {
     . = 0x100000;
-    
+
+    .multiboot ALIGN(4) : {
+        KEEP(*(.multiboot))
+    }
+
     .boot : {
         *(.boot)
     }

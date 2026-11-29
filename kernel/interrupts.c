@@ -5,6 +5,8 @@
 
 #include "kernel.h"
 
+void keyboard_interrupt_handler(void);
+
 /* IDT Entry Structure */
 typedef struct {
     uint16_t offset_low;
@@ -22,7 +24,9 @@ typedef struct {
 } interrupt_frame_t;
 
 #define IDT_SIZE 256
+#define KERNEL_CODE_SELECTOR 0x08
 static idt_entry_t idt[IDT_SIZE];
+void set_idt_entry(int index, uint32_t handler);
 
 /* IDT descriptor */
 typedef struct {
@@ -38,6 +42,7 @@ void exception_overflow(void);
 void exception_invalid_instruction(void);
 void exception_general_protection(void);
 void exception_page_fault(void);
+void exception_halt(void);
 
 /* IRQ handlers */
 void irq_timer(void);
@@ -65,9 +70,14 @@ void idt_initialize(void) {
     for (i = 0; i < IDT_SIZE; i++) {
         idt[i].offset_low = 0;
         idt[i].offset_high = 0;
-        idt[i].selector = 0x08;  /* Kernel code segment */
+        idt[i].selector = KERNEL_CODE_SELECTOR;
         idt[i].zero = 0;
         idt[i].type_attr = 0x8E;  /* 32-bit interrupt gate */
+    }
+
+    /* Give otherwise unhandled CPU exceptions a safe stop handler. */
+    for (i = 0; i < 32; i++) {
+        set_idt_entry(i, (uint32_t)exception_halt);
     }
     
     /* Set up exception handlers */
@@ -104,9 +114,6 @@ void idt_initialize(void) {
     
     asm volatile("lidt %0" : : "m"(desc));
 }
-
-/* Forward declarations */
-void set_idt_entry(int index, uint32_t handler);
 
 /* Set IDT entry */
 void set_idt_entry(int index, uint32_t handler) {
@@ -149,19 +156,13 @@ void handle_page_fault(interrupt_frame_t *frame) {
 
 /* IRQ handlers */
 void handle_irq_timer(interrupt_frame_t *frame) {
-    /* Timer interrupt - trigger process switch */
-    static int ticks = 0;
-    ticks++;
-    
-    if (ticks % 100 == 0) {
-        /* Context switch */
-    }
+    (void)frame;
+    timer_interrupt_handler();
 }
 
 void handle_irq_keyboard(interrupt_frame_t *frame) {
-    /* Keyboard interrupt */
-    uint8_t scancode;
-    asm volatile("inb $0x60, %0" : "=a"(scancode));
+    (void)frame;
+    keyboard_interrupt_handler();
 }
 
 /* Other IRQ stub handlers */
@@ -179,5 +180,3 @@ void handle_irq_ps2_mouse(interrupt_frame_t *frame) { }
 void handle_irq_fpu(interrupt_frame_t *frame) { }
 void handle_irq_ata1(interrupt_frame_t *frame) { }
 void handle_irq_ata2(interrupt_frame_t *frame) { }
-
-void printf(const char *format, ...) { }

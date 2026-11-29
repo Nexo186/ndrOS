@@ -261,12 +261,6 @@ void widget_draw(uint32_t widget_id) {
 }
 
 /* String utilities */
-int strlen(const char *str) {
-    int len = 0;
-    while (str[len]) len++;
-    return len;
-}
-
 void strcpy(char *dest, const char *src) {
     while (*src) {
         *dest++ = *src++;

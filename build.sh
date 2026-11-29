@@ -1,103 +1,74 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# ndrOS Build and WIM Creation Script
-# This script compiles the OS and creates a WIM file for VM deployment
+# Clang emits ELF directly for this target; MinGW GCC does not.
+CC=${CC:-clang}
+LD=${LD:-ld.lld}
+TARGET_FLAGS=(--target=i686-elf)
+BUILD_DIR=build
 
-set -e
+for tool in "$CC" "$LD"; do
+    command -v "$tool" >/dev/null || {
+        echo "Missing required tool: $tool" >&2
+        echo "See QUICKSTART.md for the MSYS2 setup." >&2
+        exit 1
+    }
+done
 
-echo "================================"
-echo "  ndrOS Build System"
-echo "================================"
-echo ""
+mkdir -p "$BUILD_DIR"
+rm -rf "$BUILD_DIR/iso_root" "$BUILD_DIR"/*.o "$BUILD_DIR/kernel.elf" "$BUILD_DIR/ndros.iso.tmp"
+mkdir -p "$BUILD_DIR/iso_root/boot"
 
-# Configuration
-OS_NAME="ndrOS"
-VERSION="1.0.0"
-BUILD_DIR="build"
-DIST_DIR="dist"
-WIM_FILE="$BUILD_DIR/ndros.wim"
-ISO_FILE="$BUILD_DIR/ndros.iso"
+CFLAGS=(-std=gnu11 -O2 -Wall -Wextra -ffreestanding -fno-builtin -fno-pic \
+        -fno-pie -fno-stack-protector -fno-asynchronous-unwind-tables \
+        -m32 -march=i386 -mno-sse -mno-mmx -Ikernel)
 
-# Create directories
-mkdir -p $BUILD_DIR
-mkdir -p $DIST_DIR
+sources=(kernel/kernel.c kernel/interrupts.c kernel/pic.c \
+         drivers/vbe_driver.c drivers/disk_driver.c drivers/keyboard_driver.c \
+         drivers/timer_driver.c drivers/video_driver.c bin/shell.c \
+         gui/gui_manager.c fs/filesystem.c)
+objects=()
+for source in "${sources[@]}"; do
+    object="$BUILD_DIR/$(basename "${source%.*}").o"
+    "$CC" "${TARGET_FLAGS[@]}" "${CFLAGS[@]}" -c "$source" -o "$object"
+    objects+=("$object")
+done
 
-echo "[1/5] Cleaning previous builds..."
-rm -rf $BUILD_DIR/*
+"$CC" "${TARGET_FLAGS[@]}" "${CFLAGS[@]}" -c boot/entry.S -o "$BUILD_DIR/entry.o"
+"$CC" "${TARGET_FLAGS[@]}" "${CFLAGS[@]}" -c kernel/interrupt_stubs.S -o "$BUILD_DIR/interrupt_stubs.o"
+"$LD" -m elf_i386 -T boot/linker.ld --build-id=none \
+    -z max-page-size=0x1000 -o "$BUILD_DIR/kernel.elf" \
+    "$BUILD_DIR/entry.o" "$BUILD_DIR/interrupt_stubs.o" "${objects[@]}"
 
-echo "[2/5] Assembling bootloader..."
-nasm -f bin -o $BUILD_DIR/bootloader.bin boot/bootloader.asm
-nasm -f bin -o $BUILD_DIR/stage2.bin boot/stage2.asm
+cp "$BUILD_DIR/kernel.elf" "$BUILD_DIR/iso_root/boot/kernel.elf"
 
-echo "[3/5] Compiling kernel and drivers..."
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c kernel/kernel.c -o $BUILD_DIR/kernel.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c kernel/interrupts.c -o $BUILD_DIR/interrupts.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c kernel/pic.c -o $BUILD_DIR/pic.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c drivers/vbe_driver.c -o $BUILD_DIR/vbe_driver.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c drivers/disk_driver.c -o $BUILD_DIR/disk_driver.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c drivers/keyboard_driver.c -o $BUILD_DIR/keyboard_driver.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c drivers/timer_driver.c -o $BUILD_DIR/timer_driver.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c drivers/video_driver.c -o $BUILD_DIR/video_driver.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c bin/shell.c -o $BUILD_DIR/shell.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c gui/gui_manager.c -o $BUILD_DIR/gui_manager.o
-gcc -Wall -Wextra -O2 -fno-builtin -ffreestanding -m32 -c fs/filesystem.c -o $BUILD_DIR/filesystem.o
+SYSLINUX_DIR=tools/syslinux/bios
+if command -v xorriso >/dev/null && \
+   [[ -f "$SYSLINUX_DIR/core/isolinux.bin" && \
+      -f "$SYSLINUX_DIR/com32/mboot/mboot.c32" && \
+      -f "$SYSLINUX_DIR/com32/lib/libcom32.c32" && \
+      -f "$SYSLINUX_DIR/com32/elflink/ldlinux/ldlinux.c32" ]]; then
+    mkdir -p "$BUILD_DIR/iso_root/isolinux"
+    cp "$SYSLINUX_DIR/core/isolinux.bin" "$BUILD_DIR/iso_root/isolinux/isolinux.bin"
+    cp "$SYSLINUX_DIR/com32/mboot/mboot.c32" "$BUILD_DIR/iso_root/isolinux/"
+    cp "$SYSLINUX_DIR/com32/lib/libcom32.c32" "$BUILD_DIR/iso_root/isolinux/"
+    cp "$SYSLINUX_DIR/com32/elflink/ldlinux/ldlinux.c32" "$BUILD_DIR/iso_root/isolinux/"
+    cat > "$BUILD_DIR/iso_root/isolinux/isolinux.cfg" <<'EOF'
+DEFAULT ndros
+PROMPT 0
+TIMEOUT 30
 
-echo "[4/5] Linking kernel..."
-ld -m elf_i386 -o $BUILD_DIR/kernel.elf $BUILD_DIR/*.o
-
-echo "[5/5] Creating WIM image..."
-# Create WIM file structure
-mkdir -p $BUILD_DIR/wim_root/boot
-mkdir -p $BUILD_DIR/wim_root/kernel
-mkdir -p $BUILD_DIR/wim_root/drivers
-mkdir -p $BUILD_DIR/wim_root/bin
-mkdir -p $BUILD_DIR/wim_root/etc
-mkdir -p $BUILD_DIR/wim_root/gui
-mkdir -p $BUILD_DIR/wim_root/fs
-
-# Copy build artifacts
-cp $BUILD_DIR/kernel.elf $BUILD_DIR/wim_root/boot/
-cp $BUILD_DIR/bootloader.bin $BUILD_DIR/wim_root/boot/
-cp $BUILD_DIR/stage2.bin $BUILD_DIR/wim_root/boot/
-cp -r drivers/* $BUILD_DIR/wim_root/drivers/
-cp -r bin/* $BUILD_DIR/wim_root/bin/
-cp etc/config.ini $BUILD_DIR/wim_root/etc/
-cp -r gui/* $BUILD_DIR/wim_root/gui/
-
-# Create WIM file - check if wimlib is available
-if command -v wimlib-imagex &> /dev/null; then
-    wimlib-imagex capture $BUILD_DIR/wim_root $WIM_FILE "ndrOS" --compress=maximum
-    echo "✓ WIM file created: $WIM_FILE"
-else
-    echo "⚠ wimlib-imagex not found. Skipping WIM creation."
-    echo "  Install wimlib using: apt install wimtools"
-fi
-
-# Create ISO file if grub-mkrescue is available
-if command -v grub-mkrescue &> /dev/null; then
-    mkdir -p $BUILD_DIR/iso_root/boot/grub
-    cp $BUILD_DIR/kernel.elf $BUILD_DIR/iso_root/boot/
-    
-    # Create GRUB configuration
-    cat > $BUILD_DIR/iso_root/boot/grub/grub.cfg << 'EOF'
-menuentry 'ndrOS 1.0.0' {
-    multiboot /boot/kernel.elf
-}
+LABEL ndros
+    KERNEL mboot.c32
+    APPEND /boot/kernel.elf
 EOF
-    
-    grub-mkrescue -o $ISO_FILE $BUILD_DIR/iso_root/
-    echo "✓ ISO file created: $ISO_FILE"
+    xorriso -as mkisofs -o "$BUILD_DIR/ndros.iso.tmp" \
+        -b isolinux/isolinux.bin -c isolinux/boot.cat \
+        -no-emul-boot -boot-load-size 4 -boot-info-table \
+        -V NDROS "$BUILD_DIR/iso_root"
+    mv -f "$BUILD_DIR/ndros.iso.tmp" "$BUILD_DIR/ndros.iso"
+    echo "Built $BUILD_DIR/ndros.iso"
 else
-    echo "⚠ grub-mkrescue not found. Skipping ISO creation."
+    echo "ERROR: ISO build prerequisites are missing. Install MSYS2 xorriso and check tools/syslinux/bios." >&2
+    exit 1
 fi
-
-echo ""
-echo "================================"
-echo "  Build Complete!"
-echo "================================"
-echo ""
-echo "Artifacts:"
-echo "  Kernel:     $BUILD_DIR/kernel.elf"
-echo "  WIM Image:  $WIM_FILE"
-echo "  ISO Image:  $ISO_FILE"
-echo ""
