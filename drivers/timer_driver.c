@@ -57,6 +57,10 @@ uint32_t timer_get_milliseconds(void) {
     return (tick_count * 1000) / pit_frequency;
 }
 
+uint32_t timer_get_seconds(void) {
+    return tick_count / pit_frequency;
+}
+
 /* Sleep for milliseconds */
 void timer_sleep(uint32_t ms) {
     uint32_t start = timer_get_milliseconds();

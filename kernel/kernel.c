@@ -6,8 +6,9 @@
 #include "kernel.h"
 
 /* Kernel version information */
-#define NDROS_VERSION "1.0.0"
 #define NDROS_BUILD_DATE __DATE__
+#define MULTIBOOT_BOOT_MAGIC 0x2BADB002u
+#define MULTIBOOT_INFO_MEMORY 0x00000001u
 
 /* Memory management structures */
 typedef struct {
@@ -31,17 +32,23 @@ static memory_info_t kernel_memory;
 static process_t process_table[256];
 static uint32_t process_count = 0;
 
+typedef struct {
+    uint32_t flags;
+    uint32_t mem_lower_kb;
+    uint32_t mem_upper_kb;
+} multiboot_memory_info_t;
+
 void print_banner(void);
 
 /* Kernel entry point */
-void kmain(void) {
+void kmain(uint32_t boot_magic, uint32_t boot_info_address) {
     /* Bring up text output first so later device failures remain visible. */
     video_init();
     video_clear();
     printf("ndrOS is starting...\n");
 
     /* Initialize memory management */
-    memory_init();
+    memory_init(boot_magic, boot_info_address);
     
     /* Initialize interrupt handling */
     interrupts_init();
@@ -72,11 +79,29 @@ void kmain(void) {
 }
 
 /* Kernel initialization routines */
-void memory_init(void) {
-    kernel_memory.mem_total = 0x10000000;  /* 256 MB */
-    kernel_memory.mem_used = 0x100000;     /* 1 MB reserved for kernel */
-    kernel_memory.mem_free = kernel_memory.mem_total - kernel_memory.mem_used;
+void memory_init(uint32_t boot_magic, uint32_t boot_info_address) {
+    kernel_memory.mem_total = 0;
+    kernel_memory.mem_used = 0;
+    kernel_memory.mem_free = 0;
     kernel_memory.flags = 0;
+
+    if (boot_magic == MULTIBOOT_BOOT_MAGIC && boot_info_address != 0) {
+        const multiboot_memory_info_t *info =
+            (const multiboot_memory_info_t *)boot_info_address;
+        if (info->flags & MULTIBOOT_INFO_MEMORY) {
+            uint32_t usable_kb = info->mem_lower_kb + info->mem_upper_kb;
+            kernel_memory.mem_total = usable_kb * 1024u;
+            kernel_memory.mem_used = 0x100000u; /* Reserve the first MiB. */
+            if (kernel_memory.mem_total > kernel_memory.mem_used) {
+                kernel_memory.mem_free = kernel_memory.mem_total - kernel_memory.mem_used;
+            }
+            kernel_memory.flags = 1;
+        }
+    }
+}
+
+uint32_t memory_get_total_mib(void) {
+    return kernel_memory.mem_total / (1024u * 1024u);
 }
 
 void interrupts_init(void) {
@@ -110,7 +135,11 @@ void print_banner(void) {
     printf("================================\n");
     printf("  ndrOS Kernel v%s\n", NDROS_VERSION);
     printf("  Built: %s\n", NDROS_BUILD_DATE);
-    printf("  Memory: %d KB\n", kernel_memory.mem_total / 1024);
+    if (kernel_memory.flags & 1) {
+        printf("  Usable RAM reported by bootloader: %d MiB\n", memory_get_total_mib());
+    } else {
+        printf("  Usable RAM: unavailable (boot info missing)\n");
+    }
     printf("================================\n\n");
     
     printf("System initialization complete.\n");

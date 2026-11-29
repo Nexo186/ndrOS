@@ -4,6 +4,7 @@
  */
 
 #include "shell.h"
+#include "../fs/filesystem.h"
 
 #define MAX_COMMAND_LENGTH 256
 #define MAX_HISTORY 100
@@ -40,21 +41,21 @@ static command_t commands[] = {
     {"help", "Show available commands", cmd_help},
     {"clear", "Clear screen", cmd_clear},
     {"echo", "Print text", cmd_echo},
-    {"ls", "List directory contents", cmd_ls},
-    {"mkdir", "Create directory", cmd_mkdir},
-    {"cd", "Change directory", cmd_cd},
+    {"ls", "List current directory", cmd_ls},
+    {"mkdir", "Not implemented (no mounted filesystem)", cmd_mkdir},
+    {"cd", "Not implemented (root only)", cmd_cd},
     {"pwd", "Print working directory", cmd_pwd},
-    {"cat", "Display file contents", cmd_cat},
+    {"cat", "Not implemented (no mounted filesystem)", cmd_cat},
     {"sys", "Show system information", cmd_sys},
-    {"gui", "Start GUI environment", cmd_gui},
-    {"shutdown", "Shutdown system", cmd_shutdown},
+    {"gui", "Not implemented (no framebuffer)", cmd_gui},
+    {"shutdown", "Not implemented", cmd_shutdown},
     {NULL, NULL, NULL}
 };
 
 /* Shell startup */
 void shell_start(void) {
     printf("========================================\n");
-    printf("  ndrOS Shell v1.0\n");
+    printf("  ndrOS Shell v%s\n", NDROS_VERSION);
     printf("  Type 'help' for available commands\n");
     printf("========================================\n\n");
     
@@ -156,7 +157,7 @@ static int cmd_help(const char *args) {
     printf("==================\n");
     
     while (commands[i].name != NULL) {
-        printf("  %-10s - %s\n", commands[i].name, commands[i].description);
+        printf("  %s - %s\n", commands[i].name, commands[i].description);
         i++;
     }
     
@@ -176,33 +177,30 @@ static int cmd_echo(const char *args) {
 }
 
 static int cmd_ls(const char *args) {
-    printf("Directory listing:\n");
-    printf("  boot/\n");
-    printf("  kernel/\n");
-    printf("  drivers/\n");
-    printf("  gui/\n");
-    printf("  bin/\n");
-    printf("  etc/\n");
-    printf("  fs/\n");
+    (void)args;
+    printf("Directory: /\n");
+    file_entry_t entries[32];
+    int count = fs_list_dir("/", entries, 32);
+    if (count == 0) {
+        printf("(empty in-memory root; no disk filesystem is mounted)\n\n");
+        return 1;
+    }
+    for (int i = 0; i < count; i++) {
+        printf("  %s\n", entries[i].name);
+    }
     printf("\n");
     return 1;
 }
 
 static int cmd_mkdir(const char *args) {
-    if (strlen(args) == 0) {
-        printf("Usage: mkdir <directory>\n");
-        return 1;
-    }
-    printf("Creating directory: %s\n", args);
+    (void)args;
+    printf("mkdir is not implemented; no directory was created.\n");
     return 1;
 }
 
 static int cmd_cd(const char *args) {
-    if (strlen(args) == 0) {
-        printf("Usage: cd <directory>\n");
-        return 1;
-    }
-    printf("Changed directory to: %s\n", args);
+    (void)args;
+    printf("cd is not implemented; the current directory remains /.\n");
     return 1;
 }
 
@@ -212,21 +210,24 @@ static int cmd_pwd(const char *args) {
 }
 
 static int cmd_cat(const char *args) {
-    if (strlen(args) == 0) {
-        printf("Usage: cat <file>\n");
-        return 1;
-    }
-    printf("File: %s\n", args);
+    (void)args;
+    printf("cat is not implemented; no file was read.\n");
     return 1;
 }
 
 static int cmd_sys(const char *args) {
+    (void)args;
     printf("\n=== System Information ===\n");
-    printf("OS: ndrOS v1.0\n");
-    printf("Kernel: 1.0.0\n");
+    printf("OS: ndrOS\n");
+    printf("Kernel: %s\n", NDROS_VERSION);
     printf("Architecture: x86 32-bit\n");
-    printf("Memory: 256 MB\n");
-    printf("Uptime: 0 hours\n");
+    if (memory_get_total_mib() != 0) {
+        printf("Usable RAM reported by bootloader: %d MiB\n", memory_get_total_mib());
+    } else {
+        printf("Usable RAM: unavailable (Multiboot memory info missing)\n");
+    }
+    printf("Uptime: %d seconds\n", timer_get_seconds());
+    printf("Filesystem: empty in-memory root; no disk mounted\n");
     printf("==========================\n\n");
     return 1;
 }
@@ -239,9 +240,9 @@ static int cmd_gui(const char *args) {
 }
 
 static int cmd_shutdown(const char *args) {
-    printf("\nShutting down system...\n");
-    printf("Press any key to power off.\n");
-    return 0;  /* Exit shell */
+    (void)args;
+    printf("shutdown is not implemented; the system is still running.\n");
+    return 1;
 }
 
 /* Utility functions */

@@ -21,6 +21,7 @@ typedef int ssize_t;
 
 /* Architecture-specific definitions */
 #define ARCH_X86_32 1
+#define NDROS_VERSION "0.1.1"
 
 /* Memory definitions */
 #define KERNEL_BASE 0x100000
@@ -61,6 +62,7 @@ void pic_initialize(void);
 void timer_init(void);
 void pit_initialize(uint32_t frequency);
 void timer_interrupt_handler(void);
+uint32_t timer_get_seconds(void);
 
 /* Keyboard */
 void keyboard_init(void);
@@ -80,7 +82,8 @@ void shell_start(void);
 void shell_spawn(void);
 
 /* Memory management */
-void memory_init(void);
+void memory_init(uint32_t boot_magic, uint32_t boot_info_address);
+uint32_t memory_get_total_mib(void);
 void *kmalloc(size_t size);
 void kfree(void *ptr);
 

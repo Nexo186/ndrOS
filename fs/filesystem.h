@@ -27,6 +27,12 @@ typedef struct {
 
 typedef struct {
     uint32_t inode_number;
+    char name[256];
+    uint32_t type;
+} file_entry_t;
+
+typedef struct {
+    uint32_t inode_number;
     uint32_t offset;
     int mode;
     void *inode;
@@ -44,6 +50,7 @@ int fs_read(file_handle_t *handle, void *buffer, uint32_t size);
 int fs_write(file_handle_t *handle, const void *buffer, uint32_t size);
 int fs_remove(const char *path);
 file_info_t *fs_stat(const char *path);
+int fs_list_dir(const char *path, file_entry_t *entries, int max_entries);
 
 /* Directory operations */
 int fs_mkdir(const char *path);

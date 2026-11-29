@@ -39,9 +39,11 @@ image is `build/ndros.iso`. See [QUICKSTART.md](QUICKSTART.md) for setup details
 
 ## Shell
 
-The shell includes `help`, `clear`, `echo`, `ls`, `pwd`, `sys`, `mkdir`, `cd`,
-`cat`, `gui`, and `shutdown`. Some commands currently demonstrate the interface
-and do not yet modify a persistent filesystem.
+`help`, `clear`, `echo`, `pwd`, `sys`, and `ls` are available. `sys` reports
+usable RAM supplied by the Multiboot loader and uptime from PIT ticks. `ls`
+queries the VFS; at present it reports an empty in-memory root. `mkdir`, `cd`,
+`cat`, `gui`, and `shutdown` clearly report that their backing functionality is
+not implemented yet.
 
 ## Repository layout
 

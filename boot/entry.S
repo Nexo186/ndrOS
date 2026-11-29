@@ -15,6 +15,9 @@
 .type _start, @function
 .extern kmain
 _start:
+    /* Preserve Multiboot v1 registers across GDT setup. */
+    mov %eax, %esi
+    mov %ebx, %edi
     cli
     lgdt gdt_descriptor
     ljmp $0x08, $gdt_cs_reload
@@ -27,7 +30,12 @@ gdt_cs_reload:
     mov %ax, %ss
     mov $stack_top, %esp
     xor %ebp, %ebp
+    /* Keep the i386 call stack aligned; kmain(magic, info_address). */
+    sub $8, %esp
+    push %edi
+    push %esi
     call kmain
+    add $16, %esp
 1:  hlt
     jmp 1b
 
