@@ -44,6 +44,7 @@ void print_banner(void);
 void kmain(uint32_t boot_magic, uint32_t boot_info_address) {
     /* Bring up text output first so later device failures remain visible. */
     video_init();
+    serial_init();
     video_clear();
     printf("ndrOS is starting...\n");
 
@@ -187,6 +188,11 @@ void kfree(void *ptr) {
 }
 
 /* Utility functions */
+void console_putchar(char c) {
+    video_putchar(c);
+    serial_putchar(c);
+}
+
 void printf(const char *format, ...) {
     /* Basic printf implementation */
     __builtin_va_list args;
@@ -208,7 +214,7 @@ void printf(const char *format, ...) {
                 }
                 case 'c': {
                     int ch = __builtin_va_arg(args, int);
-                    video_putchar((char)ch);
+                    console_putchar((char)ch);
                     break;
                 }
                 case 'x': {
@@ -218,9 +224,9 @@ void printf(const char *format, ...) {
                 }
             }
         } else if (*format == '\n') {
-            video_newline();
+            console_putchar('\n');
         } else {
-            video_putchar(*format);
+            console_putchar(*format);
         }
         format++;
     }

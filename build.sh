@@ -25,8 +25,8 @@ CFLAGS=(-std=gnu11 -O2 -Wall -Wextra -ffreestanding -fno-builtin -fno-pic \
 
 sources=(kernel/kernel.c kernel/interrupts.c kernel/pic.c \
          drivers/vbe_driver.c drivers/disk_driver.c drivers/keyboard_driver.c \
-         drivers/timer_driver.c drivers/video_driver.c bin/shell.c \
-         gui/gui_manager.c fs/filesystem.c)
+         drivers/timer_driver.c drivers/video_driver.c drivers/serial_driver.c \
+         bin/shell.c gui/gui_manager.c fs/filesystem.c)
 objects=()
 for source in "${sources[@]}"; do
     object="$BUILD_DIR/$(basename "${source%.*}").o"
