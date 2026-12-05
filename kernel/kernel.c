@@ -70,6 +70,9 @@ void kmain(uint32_t boot_magic, uint32_t boot_info_address) {
     /* Enable hardware IRQs after IDT, PIC, PIT, and device setup. */
     asm volatile("sti");
 
+    /* Recognizable boot-success marker for console/serial log checks. */
+    printf("ndrOS ready.\n\n");
+
     /* Start shell */
     shell_start();
 
