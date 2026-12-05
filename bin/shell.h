@@ -14,7 +14,8 @@ void shell_spawn(void);
 
 /* Command execution */
 int read_line(char *buffer, int max_length);
-int parse_command(const char *input, char *cmd, char *args);
+int parse_command(const char *input, char *cmd, size_t cmd_size,
+                  char *args, size_t args_size);
 int execute_command(const char *input);
 
 /* String utilities */

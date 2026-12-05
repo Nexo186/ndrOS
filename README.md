@@ -45,6 +45,14 @@ queries the VFS; at present it reports an empty in-memory root. `mkdir`, `cd`,
 `cat`, `gui`, and `shutdown` clearly report that their backing functionality is
 not implemented yet.
 
+`crash <div0|breakpoint|opcode|gp>` deliberately raises a CPU exception to
+exercise the kernel's diagnostic path. The kernel prints the exception name,
+vector, error code, instruction pointer, and register state, then halts. Use it
+only in a VM.
+
+Kernel messages are mirrored to COM1 (115200 baud, 8N1) for log capture; see
+[QUICKSTART.md](QUICKSTART.md).
+
 ## Repository layout
 
 - `boot/`, `kernel/`: Multiboot entry point, linker script, kernel, and interrupt stubs.

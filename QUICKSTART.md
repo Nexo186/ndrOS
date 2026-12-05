@@ -45,6 +45,19 @@ xorriso to load the Multiboot kernel. A successful build prints the ISO path.
 The graphical interface and persistent filesystem are incomplete. The `gui`
 command currently reports that framebuffer setup is not implemented.
 
+## Serial diagnostics
+
+The kernel mirrors console output to COM1 (115200 baud, 8N1), which makes
+headless boot and crash testing possible. With the VM powered off:
+
+```powershell
+VBoxManage modifyvm "ndrOS" --uart1 0x3F8 4 --uartmode1 file C:\path\to\ndros-serial.log
+```
+
+Start the VM (headless is fine) and read the log file for the boot banner,
+shell output, and exception dumps. Set `--uart1 off` to disable it again. The
+`crash div0` shell command produces a worked example of an exception dump.
+
 ## Boot files and license
 
 The ISO boot path uses `tools/syslinux/bios`. The project’s old hand-written
