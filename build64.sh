@@ -38,7 +38,7 @@ fi
 sources=(arch/x86_64/kernel.c arch/x86_64/serial.c arch/x86_64/fb.c \
          arch/x86_64/font8x16.c arch/x86_64/boot_info.c \
          arch/x86_64/interrupts.c arch/x86_64/pic.c arch/x86_64/pit.c \
-         arch/x86_64/keyboard.c)
+         arch/x86_64/keyboard.c arch/x86_64/filesystem.c arch/x86_64/shell.c)
 objects=()
 for source in "${sources[@]}"; do
     object="$BUILD_DIR/$(basename "${source%.*}").o"

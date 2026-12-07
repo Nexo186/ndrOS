@@ -10,5 +10,6 @@
 void fb_init(const boot_info_t *info);
 int fb_available(void);
 void fb_putchar(char c);
+void fb_clear(void);
 
 #endif /* NDROS_X86_64_FB_H */

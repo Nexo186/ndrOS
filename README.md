@@ -59,8 +59,10 @@ or from PowerShell:
 
 The result is `build64/ndros64.iso` (BIOS El Torito, hybrid-capable). It boots
 through Limine, brings up COM1 serial and framebuffer text output, and starts an
-interactive shell fed by the PS/2 keyboard or serial input. Commands: `help`,
-`mem`, `mmap`, `fb`, `panic`, `halt`.
+interactive shell fed by the PS/2 keyboard or serial input. The command set
+matches the 32-bit shell (`help`, `clear`, `echo`, `ls`, `mkdir`, `cd`, `pwd`,
+`cat`, `sys`, `crash`, `gui`, `shutdown`) with the 64-bit additions `mem`,
+`mmap`, `fb`, `halt`, and `panic`.
 
 To exercise the serial-only fallback:
 

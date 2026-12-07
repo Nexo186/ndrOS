@@ -127,6 +127,17 @@ int fb_available(void) {
     return framebuffer != 0;
 }
 
+void fb_clear(void) {
+    if (framebuffer == 0) {
+        return;
+    }
+    for (uint64_t y = 0; y < fb_height; y++) {
+        fill_row(y, 0, fb_width, bg_color);
+    }
+    cursor_x = 0;
+    cursor_y = 0;
+}
+
 static void scroll(void) {
     if (fb_height <= FONT_HEIGHT) {
         return;
