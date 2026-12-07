@@ -1,11 +1,19 @@
+/*
+ * ndrOS low-level interrupt entry stubs.
+ *
+ * The CPU pushes an iret frame on every interrupt: eflags, cs, eip and, for
+ * some exceptions, an error code. These stubs normalize that frame by always
+ * pushing a vector number and an error code (a dummy zero when the CPU did not
+ * supply one), then save the general-purpose registers with pushal.
+ *
+ * Stack layout handed to exception_handler() (low to high address):
+ *   edi esi ebp esp | ebx edx ecx eax | vector error_code | eip cs eflags
+ * This must stay in sync with interrupt_frame_t in interrupts.c.
+ */
+
 .code32
-.extern handle_divide_by_zero
-.extern handle_single_step
-.extern handle_breakpoint
-.extern handle_overflow
-.extern handle_invalid_instruction
-.extern handle_general_protection
-.extern handle_page_fault
+
+.extern exception_handler
 .extern handle_irq_timer
 .extern handle_irq_keyboard
 .extern handle_irq_cascade
@@ -22,65 +30,113 @@
 .extern handle_irq_fpu
 .extern handle_irq_ata1
 .extern handle_irq_ata2
+.extern pic_send_eoi
 
-.macro EXCEPTION name, handler, has_error=0
-.global \name
-\name:
+/* Exception where the CPU does not push an error code. */
+.macro EXCEPTION_NOERR number
+.global exception\number
+exception\number:
     cli
-.if !\has_error
     push $0
-.endif
-    pushal
-    push %esp
-    call \handler
-    add $4, %esp
-    popal
-    add $4, %esp
-    iret
+    push $\number
+    jmp exception_common
 .endm
 
-EXCEPTION exception_divide_by_zero, handle_divide_by_zero
-EXCEPTION exception_single_step, handle_single_step
-EXCEPTION exception_breakpoint, handle_breakpoint
-EXCEPTION exception_overflow, handle_overflow
-EXCEPTION exception_invalid_instruction, handle_invalid_instruction
-EXCEPTION exception_general_protection, handle_general_protection, 1
-EXCEPTION exception_page_fault, handle_page_fault, 1
-
-.global exception_halt
-exception_halt:
+/* Exception where the CPU pushes an error code before eip. */
+.macro EXCEPTION_ERR number
+.global exception\number
+exception\number:
     cli
-1:  hlt
-    jmp 1b
+    push $\number
+    jmp exception_common
+.endm
 
-.macro IRQ name, handler, number
-.global \name
-\name:
+EXCEPTION_NOERR 0   /* Divide error */
+EXCEPTION_NOERR 1   /* Debug */
+EXCEPTION_NOERR 2   /* NMI */
+EXCEPTION_NOERR 3   /* Breakpoint */
+EXCEPTION_NOERR 4   /* Overflow */
+EXCEPTION_NOERR 5   /* BOUND range exceeded */
+EXCEPTION_NOERR 6   /* Invalid opcode */
+EXCEPTION_NOERR 7   /* Device not available */
+EXCEPTION_ERR   8   /* Double fault */
+EXCEPTION_NOERR 9   /* Coprocessor segment overrun */
+EXCEPTION_ERR   10  /* Invalid TSS */
+EXCEPTION_ERR   11  /* Segment not present */
+EXCEPTION_ERR   12  /* Stack-segment fault */
+EXCEPTION_ERR   13  /* General protection fault */
+EXCEPTION_ERR   14  /* Page fault */
+EXCEPTION_NOERR 15  /* Reserved */
+EXCEPTION_NOERR 16  /* x87 floating-point error */
+EXCEPTION_ERR   17  /* Alignment check */
+EXCEPTION_NOERR 18  /* Machine check */
+EXCEPTION_NOERR 19  /* SIMD floating-point error */
+EXCEPTION_NOERR 20  /* Virtualization exception */
+EXCEPTION_ERR   21  /* Control protection exception */
+EXCEPTION_NOERR 22
+EXCEPTION_NOERR 23
+EXCEPTION_NOERR 24
+EXCEPTION_NOERR 25
+EXCEPTION_NOERR 26
+EXCEPTION_NOERR 27
+EXCEPTION_NOERR 28
+EXCEPTION_ERR   29  /* VMM communication exception */
+EXCEPTION_ERR   30  /* Security exception */
+EXCEPTION_NOERR 31  /* Reserved */
+
+exception_common:
     pushal
     push %esp
-    call \handler
+    call exception_handler
     add $4, %esp
     popal
+    add $8, %esp
+    iret
+
+/* Catch-all for IDT vectors with no dedicated handler. */
+.global default_interrupt
+default_interrupt:
+    cli
+    push $0
+    push $0xFFFFFFFF
+    jmp exception_common
+
+/*
+ * Hardware IRQ stubs. Interrupt gates clear IF on entry, so the handler runs
+ * with interrupts disabled and iret restores the caller's flags.
+ * pic_send_eoi() ignores spurious IRQs instead of acknowledging them.
+ *
+ * EOI must be sent before popal: pic_send_eoi() is C code and clobbers
+ * caller-saved registers. Restoring the interrupted context afterwards keeps
+ * those clobbers from leaking into the code the IRQ interrupted.
+ */
+.macro IRQ number, handler
+.global irq\number
+irq\number:
+    pushal
+    call \handler
     push $\number
     call pic_send_eoi
     add $4, %esp
+    popal
     iret
 .endm
-.extern pic_send_eoi
 
-IRQ irq_timer, handle_irq_timer, 0
-IRQ irq_keyboard, handle_irq_keyboard, 1
-IRQ irq_cascade, handle_irq_cascade, 2
-IRQ irq_serial1, handle_irq_serial1, 3
-IRQ irq_serial2, handle_irq_serial2, 4
-IRQ irq_parallel, handle_irq_parallel, 5
-IRQ irq_floppy, handle_irq_floppy, 6
-IRQ irq_parallel2, handle_irq_parallel2, 7
-IRQ irq_rtc, handle_irq_rtc, 8
-IRQ irq_acpi, handle_irq_acpi, 9
-IRQ irq_nic1, handle_irq_nic1, 10
-IRQ irq_nic2, handle_irq_nic2, 11
-IRQ irq_ps2_mouse, handle_irq_ps2_mouse, 12
-IRQ irq_fpu, handle_irq_fpu, 13
-IRQ irq_ata1, handle_irq_ata1, 14
-IRQ irq_ata2, handle_irq_ata2, 15
+IRQ 0,  handle_irq_timer
+IRQ 1,  handle_irq_keyboard
+IRQ 2,  handle_irq_cascade
+IRQ 3,  handle_irq_serial1
+IRQ 4,  handle_irq_serial2
+IRQ 5,  handle_irq_parallel
+IRQ 6,  handle_irq_floppy
+IRQ 7,  handle_irq_parallel2
+IRQ 8,  handle_irq_rtc
+IRQ 9,  handle_irq_acpi
+IRQ 10, handle_irq_nic1
+IRQ 11, handle_irq_nic2
+IRQ 12, handle_irq_ps2_mouse
+IRQ 13, handle_irq_fpu
+IRQ 14, handle_irq_ata1
+IRQ 15, handle_irq_ata2
+
+.section .note.GNU-stack,"",@progbits

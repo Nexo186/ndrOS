@@ -68,6 +68,11 @@ uint32_t timer_get_seconds(void);
 void keyboard_init(void);
 void keyboard_controller_init(void);
 
+/* Serial diagnostics (COM1) */
+void serial_init(void);
+void serial_putchar(char c);
+void console_putchar(char c);
+
 /* File system */
 void fs_init(void);
 void filesystem_mount_root(void);

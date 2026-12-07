@@ -103,14 +103,14 @@ void video_putchar(char c) {
 /* Write string */
 void print_string(const char *str) {
     while (*str) {
-        video_putchar(*str++);
+        console_putchar(*str++);
     }
 }
 
 /* Print number */
 void print_number(int num) {
     if (num < 0) {
-        video_putchar('-');
+        console_putchar('-');
         num = -num;
     }
     
@@ -118,18 +118,18 @@ void print_number(int num) {
         print_number(num / 10);
     }
     
-    video_putchar('0' + (num % 10));
+    console_putchar('0' + (num % 10));
 }
 
 /* Print hex number */
 void print_hex(int num) {
     const char *hex = "0123456789ABCDEF";
     
-    video_putchar('0');
-    video_putchar('x');
+    console_putchar('0');
+    console_putchar('x');
     
     for (int i = 7; i >= 0; i--) {
-        video_putchar(hex[(num >> (i * 4)) & 0xF]);
+        console_putchar(hex[(num >> (i * 4)) & 0xF]);
     }
 }
 
