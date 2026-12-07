@@ -35,6 +35,24 @@ The kernel and bootable image are written to `build/kernel.elf` and
 `build/ndros.iso`. The ISO uses the included Syslinux BIOS boot files and
 xorriso to load the Multiboot kernel. A successful build prints the ISO path.
 
+## Build the 64-bit kernel
+
+The x86-64 kernel needs the same packages and produces a Limine-based image:
+
+```sh
+./build64.sh
+```
+
+or from PowerShell:
+
+```powershell
+.\build64.bat
+```
+
+Output: `build64/kernel.elf` and `build64/ndros64.iso`. The pinned Limine files
+are under `tools/limine/`. Set `NDROS_TEST_NO_FRAMEBUFFER=1` to build a
+serial-only image for testing the framebuffer fallback.
+
 ## Boot in VirtualBox
 
 1. Create a 32-bit x86 guest. Select **Other/Unknown** if no suitable OS type is listed.

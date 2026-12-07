@@ -17,6 +17,11 @@ graphical interface is not available yet, and several filesystem and shell
 operations are demonstrations rather than persistent implementations. The
 `gui` command reports that framebuffer support is incomplete.
 
+A second 64-bit kernel is in development under `arch/x86_64/` (milestone A1).
+It boots through Limine, writes to both COM1 serial and a VBE framebuffer, and
+provides a polled serial diagnostic prompt. The 32-bit kernel remains the
+released legacy baseline until the 64-bit kernel reaches its own milestones.
+
 ## Try it
 
 1. Download `ndros.iso` from [Releases](https://github.com/muhammodnader-design/ndrOS/releases).
@@ -37,6 +42,32 @@ pacman -S --needed base-devel mingw-w64-ucrt-x86_64-clang \
 From PowerShell, run `.\build.bat` from the repository root. The resulting
 image is `build/ndros.iso`. See [QUICKSTART.md](QUICKSTART.md) for setup details.
 
+## Build the 64-bit kernel (A1)
+
+The x86-64 kernel uses the same MSYS2 toolchain (Clang, LLD, xorriso) and a
+pinned Limine bootloader under `tools/limine/`.
+
+```sh
+./build64.sh
+```
+
+or from PowerShell:
+
+```powershell
+.\build64.bat
+```
+
+The result is `build64/ndros64.iso` (BIOS El Torito, hybrid-capable). It boots
+through Limine, brings up COM1 serial and framebuffer text output, and starts a
+polled serial diagnostic prompt. Commands: `help`, `mem`, `fb`, `panic`,
+`halt`.
+
+To exercise the serial-only fallback:
+
+```sh
+NDROS_TEST_NO_FRAMEBUFFER=1 ./build64.sh
+```
+
 ## Shell
 
 `help`, `clear`, `echo`, `pwd`, `sys`, and `ls` are available. `sys` reports
@@ -56,10 +87,13 @@ Kernel messages are mirrored to COM1 (115200 baud, 8N1) for log capture; see
 ## Repository layout
 
 - `boot/`, `kernel/`: Multiboot entry point, linker script, kernel, and interrupt stubs.
-- `drivers/`: VGA text, keyboard, timer, disk, and VBE driver code.
-- `bin/`: command-line shell.
+- `arch/x86_64/`: 64-bit kernel (A1): serial, framebuffer console, boot-info adapter.
+- `boot/limine/`: Limine entry, linker script, config, and protocol header.
+- `drivers/`: VGA text, keyboard, timer, disk, serial, and VBE driver code (legacy).
+- `bin/`: command-line shell (legacy).
 - `fs/`, `gui/`: early filesystem and graphical-interface work.
-- `tools/syslinux/`: BIOS boot files and their separate license.
+- `tools/syslinux/`, `tools/limine/`: pinned bootloader files and their licenses.
+- `tools/font/`: 8x16 console font generator and its OFL license.
 
 ## Licensing
 

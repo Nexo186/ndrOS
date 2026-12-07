@@ -1,9 +1,11 @@
 # Build output
 build/
+build64/
 dist/
 *.o
 *.bin
 !tools/syslinux/bios/core/isolinux.bin
+!tools/limine/limine-bios-cd.bin
 *.elf
 *.iso
 *.img
