@@ -36,7 +36,9 @@ if [ "${NDROS_TEST_NO_FRAMEBUFFER:-0}" = "1" ]; then
 fi
 
 sources=(arch/x86_64/kernel.c arch/x86_64/serial.c arch/x86_64/fb.c \
-         arch/x86_64/font8x16.c arch/x86_64/boot_info.c)
+         arch/x86_64/font8x16.c arch/x86_64/boot_info.c \
+         arch/x86_64/interrupts.c arch/x86_64/pic.c arch/x86_64/pit.c \
+         arch/x86_64/keyboard.c)
 objects=()
 for source in "${sources[@]}"; do
     object="$BUILD_DIR/$(basename "${source%.*}").o"
@@ -45,9 +47,10 @@ for source in "${sources[@]}"; do
 done
 
 "$CC" "${TARGET_FLAGS[@]}" "${CFLAGS[@]}" -c boot/limine/entry.S -o "$BUILD_DIR/entry.o"
+"$CC" "${TARGET_FLAGS[@]}" "${CFLAGS[@]}" -c arch/x86_64/interrupt_stubs.S -o "$BUILD_DIR/interrupt_stubs.o"
 "$LD" -m elf_x86_64 -T boot/limine/linker.ld --build-id=none \
     -z max-page-size=0x1000 -o "$BUILD_DIR/kernel.elf" \
-    "$BUILD_DIR/entry.o" "${objects[@]}"
+    "$BUILD_DIR/entry.o" "$BUILD_DIR/interrupt_stubs.o" "${objects[@]}"
 
 cp "$BUILD_DIR/kernel.elf" "$BUILD_DIR/iso_root/boot/kernel.elf"
 cp tools/limine/limine-bios.sys tools/limine/limine-bios-cd.bin "$BUILD_DIR/iso_root/boot/limine/"

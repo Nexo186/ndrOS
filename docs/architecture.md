@@ -46,3 +46,14 @@ PS/2 keyboard, PIT, PIC, shell parsing with bounds checks, fatal exception
 diagnostics, COM1 serial logging, and a `crash` command for controlled
 exception tests. It is a reference and teaching target, not the future
 mainline.
+
+## Known platform notes (A1)
+
+- With VirtualBox's default APIC and I/O APIC enabled, the 8259 PIC's pending
+  IRQs are not delivered to the CPU. The APIC and I/O APIC MMIO pages
+  (`0xFEE00000`, `0xFEC00000`) are reported as plain reserved memory and are
+  not mapped in the Limine HHDM, so the kernel cannot configure LINT0 or the
+  I/O APIC without owning page tables.
+- Until paging and APIC setup land in A2, the 64-bit kernel polls the PS/2
+  controller for keyboard input. The IDT, PIC, PIT, ring buffer, and IRQ
+  handlers are already in place for the switch back to interrupt-driven input.

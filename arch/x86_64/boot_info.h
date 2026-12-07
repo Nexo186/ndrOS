@@ -37,4 +37,7 @@ typedef struct {
 /* Returns 0 on success, -1 if the boot protocol revision is unsupported. */
 int boot_info_init(boot_info_t *info);
 
+/* Debug helper: print the raw memory map (Limine types stay in the adapter). */
+void boot_info_dump_memmap(void);
+
 #endif /* NDROS_X86_64_BOOT_INFO_H */

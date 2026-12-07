@@ -2,16 +2,20 @@
  * ndrOS x86-64 kernel entry and early initialization.
  *
  * A1 milestone: boot through Limine, bring up serial and framebuffer output,
- * copy boot metadata into kernel-owned structures, and run a polled serial
- * diagnostic prompt. Interrupts, paging management, and keyboard input are
- * later milestones.
+ * copy boot metadata into kernel-owned structures, install an IDT and the
+ * legacy PIC/PIT, and run an interactive shell fed by PS/2 keyboard IRQs and
+ * polled serial input. Paging management and user mode are later milestones.
  */
 
 #include <stdint.h>
 
 #include "boot_info.h"
 #include "fb.h"
+#include "interrupts.h"
+#include "keyboard.h"
 #include "kernel.h"
+#include "pic.h"
+#include "pit.h"
 #include "serial.h"
 
 #define LINE_MAX 128
@@ -120,13 +124,16 @@ static void run_command(const char *line, const boot_info_t *info) {
         return;
     }
     if (line[0] == 'h' && line[1] == 'e' && line[2] == 'l' && line[3] == 'p' && line[4] == '\0') {
-        printf("Commands: help, mem, fb, panic, halt\n");
+        printf("Commands: help, mem, mmap, fb, panic, halt\n");
     } else if (line[0] == 'm' && line[1] == 'e' && line[2] == 'm' && line[3] == '\0') {
         printf("Memory map entries: %u\n", (unsigned)info->memmap_entry_count);
         printf("Usable: %u MiB   Total described: %u MiB\n",
                (unsigned)(info->usable_bytes / (1024 * 1024)),
                (unsigned)(info->total_bytes / (1024 * 1024)));
         printf("HHDM offset: %p\n", (void *)info->hhdm_offset);
+        printf("Uptime: %u seconds\n", (unsigned)pit_seconds());
+    } else if (line[0] == 'm' && line[1] == 'm' && line[2] == 'a' && line[3] == 'p' && line[4] == '\0') {
+        boot_info_dump_memmap();
     } else if (line[0] == 'f' && line[1] == 'b' && line[2] == '\0') {
         if (info->framebuffer_available) {
             printf("Framebuffer: %u x %u, %u bpp, pitch %u\n",
@@ -139,7 +146,7 @@ static void run_command(const char *line, const boot_info_t *info) {
         }
     } else if (line[0] == 'p' && line[1] == 'a' && line[2] == 'n' &&
                line[3] == 'i' && line[4] == 'c' && line[5] == '\0') {
-        panic("panic test requested from the diagnostic prompt");
+        panic("panic test requested from the shell");
     } else if (line[0] == 'h' && line[1] == 'a' && line[2] == 'l' && line[3] == 't') {
         printf("Halting.\n");
         for (;;) {
@@ -150,15 +157,39 @@ static void run_command(const char *line, const boot_info_t *info) {
     }
 }
 
-/* Polled serial diagnostic prompt; no interrupts required. */
-static void diagnostic_prompt(const boot_info_t *info) {
+/* Polled input from the keyboard controller or COM1. The keyboard IRQ path
+ * is installed but the platform may route PIC interrupts through an unmapped
+ * APIC page, so polling keeps input working until paging is available. */
+static int input_getc(char *out) {
+    keyboard_poll();
+    if (keyboard_pop(out)) {
+        return 1;
+    }
+    if (serial_has_input()) {
+        *out = serial_getc();
+        return 1;
+    }
+    return 0;
+}
+
+/*
+ * Interactive shell. Interrupts are enabled; the idle wait spins with
+ * `pause` because timer IRQs may not be delivered until the APIC page is
+ * mapped by the future paging code.
+ */
+static void shell_run(const boot_info_t *info) {
     char line[LINE_MAX];
     unsigned length = 0;
 
     printf("ndros64> ");
 
     for (;;) {
-        char c = serial_getc();
+        char c;
+
+        if (!input_getc(&c)) {
+            __asm__ volatile("pause");
+            continue;
+        }
 
         if (c == '\r' || c == '\n') {
             printf("\n");
@@ -166,7 +197,7 @@ static void diagnostic_prompt(const boot_info_t *info) {
             run_command(line, info);
             length = 0;
             printf("ndros64> ");
-        } else if (c == '\b') {
+        } else if (c == '\b' || c == 0x7F) {
             if (length > 0) {
                 length--;
                 printf("\b \b");
@@ -214,5 +245,11 @@ void kmain(void) {
 
     printf("ndrOS64 ready.\n\n");
 
-    diagnostic_prompt(&info);
+    idt_init();
+    pic_init();
+    pit_init(100);
+    keyboard_init();
+    interrupts_enable();
+
+    shell_run(&info);
 }

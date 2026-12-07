@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "boot_info.h"
+#include "kernel.h"
 #include "limine.h"
 
 /* ---- Limine protocol requests ------------------------------------------ */
@@ -122,4 +123,22 @@ int boot_info_init(boot_info_t *info) {
     }
 
     return 0;
+}
+
+void boot_info_dump_memmap(void) {
+    const struct limine_memmap_response *memmap = memmap_request.response;
+    if (memmap == 0) {
+        printf("[memmap] unavailable\n");
+        return;
+    }
+    for (uint64_t i = 0; i < memmap->entry_count; i++) {
+        const struct limine_memmap_entry *entry = memmap->entries[i];
+        if (entry == 0) {
+            continue;
+        }
+        printf("[memmap] base=%x length=%x type=%u\n",
+               (unsigned long long)entry->base,
+               (unsigned long long)entry->length,
+               (unsigned)entry->type);
+    }
 }
